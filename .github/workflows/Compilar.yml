@@ -1,0 +1,28 @@
+name: Compilar ROM
+on: [push, workflow_dispatch]
+jobs:
+  rom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar toolchain e ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          wget -q https://github.com/n64brew/libdragon/releases/download/toolchain-continuous-prerelease/gcc-toolchain-mips64-x86_64.deb
+          sudo dpkg -i gcc-toolchain-mips64-x86_64.deb
+          GCC=$(find /opt /usr -name mips64-elf-gcc -path '*/bin/*' | head -n 1)
+          N64_INST=$(dirname "$(dirname "$GCC")")
+          sudo chown -R "$USER" "$N64_INST"
+          echo "N64_INST=$N64_INST" >> "$GITHUB_ENV"
+      - name: Compilar libdragon (preview)
+        run: |
+          git clone --depth 1 -b preview https://github.com/n64brew/libdragon.git /tmp/libdragon
+          cd /tmp/libdragon && ./build.sh
+      - name: Compilar o jogo
+        run: make
+      - uses: actions/upload-artifact@v4
+        with:
+          name: naofume-rom
+          path: naofume.z64
+          if-no-files-found: error
